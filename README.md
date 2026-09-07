@@ -30,10 +30,16 @@ pinned: true
 ![System Overview Dashboard](docs/images/dashboard.png)
 
 The Sentinel dashboard has 4 screens:
-- **System Overview** — live sensor chart with anomaly markers, drift bars, alert timeline
+- **System Overview** — sensor chart with anomaly markers, drift bars, alert timeline
 - **Model Registry** — active model details, experiment history, MLflow metadata
 - **CI/CD & API Health** — pipeline status, latency chart, live API test widget
 - **Data Pipeline** — ingestion status, dataset preview, Evidently drift report
+
+Live-backed panels: API KPIs (`/health`, `/model/info`), the Evidently drift summary, the
+processed dataset preview, experiment history (when a local `mlruns/` store exists) and the
+latency chart (sampled from `/health` on each refresh). The sensor stream, alert timeline,
+CI/CD cards, per-feature drift bars and DVC history are demo data and are labelled as such in
+the UI. Automated retraining triggers (drift → retrain) are planned, not implemented.
 
 ---
 
@@ -83,7 +89,7 @@ Two runs were compared to find the optimal contamination threshold:
 | Run 1 | 0.05 | 59.7% | 29.9% | 39.9% |
 | **Run 2** | **0.10** | **48.2%** | **48.3%** | **48.3%** |
 
-**Run 2 selected** — contamination=0.10 matches the true 9.99% anomaly rate in the dataset, yielding balanced precision/recall and catching 60% more real failures than Run 1.
+**Run 2 selected** — contamination=0.10 matches the true 9.99% anomaly rate in the dataset, yielding balanced precision/recall and catching 60% more real failures than Run 1. `src/models/train.py` defaults to `contamination=0.10`, so `python -m src.models.train` reproduces the shipped configuration.
 
 ---
 

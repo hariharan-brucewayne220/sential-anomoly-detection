@@ -129,6 +129,8 @@ st.markdown(
 # ── Constants ─────────────────────────────────────────────────────────────────
 API_BASE = os.environ.get("API_BASE_URL", "http://localhost:8000")
 MODEL_META_PATH = Path("models/model_meta.json")
+MLRUNS_PATH = Path("mlruns")
+MLFLOW_EXPERIMENT = "sentinel-anomaly-detection"
 DATA_META_PATH = Path("data/raw/meta.json")
 PROCESSED_DATA_PATH = Path("data/processed/machine_temperature_processed.csv")
 DRIFT_SUMMARY_PATH = Path("reports/drift_summary.json")
@@ -168,6 +170,54 @@ def _card(title: str, kpi: str, sub: str = "") -> str:
         f'<div class="card"><h4>{title}</h4>'
         f'<div class="kpi">{kpi}</div>'
         f'<div class="sub">{sub}</div></div>'
+    )
+
+
+def _demo_note(msg: str = "") -> None:
+    """Label a panel whose contents are placeholder data, not a live source."""
+    st.caption(f"⚠️ Demo data — not live. {msg}".rstrip())
+
+
+def _mlflow_history(limit: int = 8) -> pd.DataFrame | None:
+    """Real experiment history from the local MLflow store, or None if unavailable."""
+    if not MLRUNS_PATH.exists():
+        return None
+    try:
+        import mlflow
+
+        mlflow.set_tracking_uri(MLRUNS_PATH.resolve().as_uri())
+        runs = mlflow.search_runs(
+            experiment_names=[MLFLOW_EXPERIMENT],
+            order_by=["start_time DESC"],
+            max_results=limit,
+        )
+    except Exception:
+        return None
+    if runs.empty:
+        return None
+    runs = runs.reindex(
+        columns=[
+            "run_id",
+            "start_time",
+            "params.n_estimators",
+            "params.contamination",
+            "metrics.anomaly_rate",
+            "metrics.avg_anomaly_score",
+        ]
+    )
+    active_run = _load_json(MODEL_META_PATH).get("run_id")
+    return pd.DataFrame(
+        {
+            "Run": runs["run_id"].str[:8],
+            "Started": pd.to_datetime(runs["start_time"]).dt.strftime("%Y-%m-%d %H:%M"),
+            "n_estimators": pd.to_numeric(runs["params.n_estimators"], errors="coerce"),
+            "contamination": pd.to_numeric(runs["params.contamination"], errors="coerce"),
+            "anomaly_rate": runs["metrics.anomaly_rate"],
+            "avg_score": runs["metrics.avg_anomaly_score"],
+            "status": [
+                "✅ active" if r == active_run else "archived" for r in runs["run_id"]
+            ],
+        }
     )
 
 
@@ -269,7 +319,8 @@ if page == "System Overview":
     col_left, col_right = st.columns([2, 1])
 
     with col_left:
-        st.subheader("Live Predictions — 24h Volume (5-min intervals)")
+        st.subheader("Predictions — 24h Volume (5-min intervals)")
+        _demo_note("Synthetic sensor stream; the API does not expose a prediction log.")
         df_sim = _sim_timeseries(288)
 
         fig = go.Figure()
@@ -308,6 +359,7 @@ if page == "System Overview":
 
     with col_right:
         st.subheader("Anomaly Distribution")
+        _demo_note("Derived from the synthetic stream on the left.")
         normal_count = len(df_sim) - df_sim["is_anomaly"].sum()
         anom_count = df_sim["is_anomaly"].sum()
         fig_pie = go.Figure(
@@ -375,11 +427,16 @@ if page == "System Overview":
             coloraxis_showscale=False,
         )
         st.plotly_chart(fig_drift, use_container_width=True)
+        _demo_note(
+            "Per-feature bars are placeholders; the summary metrics above come from "
+            "the Evidently report."
+        )
     else:
         st.info("No drift report found. Run `python -m src.monitoring.drift` to generate.")
 
     # --- Alert Timeline ---
     st.subheader("Alert Timeline")
+    _demo_note("No alerting backend is wired up yet.")
     now = datetime.utcnow()
     alerts = pd.DataFrame(
         {
@@ -503,17 +560,29 @@ elif page == "Model Registry":
         st.warning("No model metadata found. Run `python -m src.models.train` first.")
 
     st.markdown("---")
-    st.subheader("Experiment History (simulated)")
-    history = pd.DataFrame(
-        {
-            "Run": [f"run_{i:03d}" for i in range(1, 9)],
-            "n_estimators": [50, 75, 100, 100, 150, 100, 100, 100],
-            "contamination": [0.05, 0.05, 0.03, 0.05, 0.05, 0.07, 0.05, 0.05],
-            "anomaly_rate": [0.032, 0.028, 0.031, 0.051, 0.049, 0.068, 0.052, 0.050],
-            "avg_score": [-0.112, -0.108, -0.115, -0.119, -0.121, -0.117, -0.118, -0.120],
-            "status": ["archived"] * 7 + ["✅ active"],
-        }
-    )
+    history = _mlflow_history()
+    if history is not None:
+        st.subheader("Experiment History (MLflow)")
+        st.caption(
+            f"Live from the local MLflow store `{MLRUNS_PATH}/`, "
+            f"experiment `{MLFLOW_EXPERIMENT}`."
+        )
+    else:
+        st.subheader("Experiment History")
+        _demo_note(
+            "No local `mlruns/` store found; run `python -m src.models.train` "
+            "to populate it."
+        )
+        history = pd.DataFrame(
+            {
+                "Run": [f"run_{i:03d}" for i in range(1, 9)],
+                "n_estimators": [50, 75, 100, 100, 150, 100, 100, 100],
+                "contamination": [0.05, 0.05, 0.03, 0.05, 0.05, 0.07, 0.05, 0.10],
+                "anomaly_rate": [0.032, 0.028, 0.031, 0.051, 0.049, 0.068, 0.052, 0.100],
+                "avg_score": [-0.112, -0.108, -0.115, -0.119, -0.121, -0.117, -0.118, -0.441],
+                "status": ["archived"] * 7 + ["✅ active"],
+            }
+        )
     st.dataframe(
         history,
         use_container_width=True,
@@ -536,6 +605,7 @@ elif page == "CI/CD & API Health":
 
     # --- CI/CD Status ---
     st.subheader("CI/CD Pipeline")
+    _demo_note("Static values; not read from GitHub Actions.")
     ci_col1, ci_col2, ci_col3, ci_col4 = st.columns(4)
 
     ci_data = {
@@ -613,18 +683,39 @@ elif page == "CI/CD & API Health":
             unsafe_allow_html=True,
         )
 
-    # Simulated latency chart
-    st.subheader("Latency Over Time (simulated)")
-    rng = np.random.default_rng(7)
-    latency_df = pd.DataFrame(
-        {
-            "Request": range(1, 101),
-            "Latency (ms)": np.clip(rng.normal(40, 15, 100), 5, 200),
-        }
-    )
+    # Latency chart: real /health samples collected per dashboard refresh,
+    # falling back to a demo series until at least two samples exist.
+    samples = st.session_state.setdefault("latency_samples", [])
+    if health and health.get("request_count", 0) > 0:
+        samples.append(
+            {"Time": datetime.utcnow(), "Latency (ms)": health.get("avg_latency_ms", 0.0)}
+        )
+        del samples[:-100]
+    if len(samples) >= 2:
+        st.subheader("Latency Over Time (live)")
+        st.caption(
+            "Avg latency over the last 100 requests, from `/health`, "
+            "sampled on each dashboard refresh."
+        )
+        latency_df = pd.DataFrame(samples)
+        x_col = "Time"
+    else:
+        st.subheader("Latency Over Time")
+        _demo_note(
+            "Turn on auto-refresh with the API online and serving requests "
+            "to collect live samples from `/health`."
+        )
+        rng = np.random.default_rng(7)
+        latency_df = pd.DataFrame(
+            {
+                "Request": range(1, 101),
+                "Latency (ms)": np.clip(rng.normal(40, 15, 100), 5, 200),
+            }
+        )
+        x_col = "Request"
     fig_lat = px.line(
         latency_df,
-        x="Request",
+        x=x_col,
         y="Latency (ms)",
         color_discrete_sequence=["#58a6ff"],
     )
@@ -760,6 +851,7 @@ elif page == "Data Pipeline":
 
     # --- DVC Version Timeline ---
     st.subheader("Dataset Version History (DVC)")
+    _demo_note("DVC is not configured for this repo yet.")
     dvc_versions = pd.DataFrame(
         {
             "Version": ["v1.0", "v1.1", "v1.2", "v1.3"],

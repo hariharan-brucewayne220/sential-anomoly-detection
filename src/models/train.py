@@ -33,11 +33,16 @@ def load_data(path: Path = PROCESSED_DATA_PATH) -> pd.DataFrame:
 
 def train(
     n_estimators: int = 100,
-    contamination: float = 0.05,
+    contamination: float = 0.10,
     max_samples: str = "auto",
     random_state: int = 42,
 ) -> dict:
-    """Train Isolation Forest, log to MLflow, and persist artifacts."""
+    """Train Isolation Forest, log to MLflow, and persist artifacts.
+
+    contamination defaults to 0.10 — the setting of the shipped model
+    (models/model_meta.json). It matches the dataset's 9.99% true anomaly rate
+    and was chosen over 0.05 for recall (see CLAUDE.md, "Model Performance").
+    """
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     mlflow.set_experiment(MLFLOW_EXPERIMENT)
 

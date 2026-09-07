@@ -117,7 +117,7 @@ curl -X POST http://localhost:8000/predict \
 | Run 1 | 0.05 | 1,135 (5.00%) | 59.7% | 29.9% | 39.9% | 0.8233 |
 | Run 2 | 0.10 | 2,270 (10.00%) | 48.2% | 48.3% | **48.3%** | 0.8233 |
 
-**Active model: Run 2 (contamination=0.10)**
+**Active model: Run 2 (contamination=0.10)** — also the default in `src/models/train.py`.
 
 ### Final Model Metrics (contamination=0.10)
 
@@ -172,7 +172,8 @@ Actual Anomaly          1,173              1,095   (True Positives)
 ## What's Not Done Yet (PRD gaps)
 - DVC not configured — `dvc init` and remote storage (DagsHub/Google Drive) not set up
 - Not deployed publicly — only runs locally. Deployment target: Hugging Face Spaces (Streamlit) + Railway/Render (FastAPI)
-- No README.md written yet
+- Retraining triggers (PRD/design "drift → retrain") — not implemented; drift is reported only
+- Dashboard panels without a live source (sensor stream, alert timeline, CI/CD cards, per-feature drift bars, DVC history) show demo data, labelled "Demo data — not live" in the UI. Experiment history reads a local `mlruns/` when present; the latency chart samples `/health` per refresh
 
 ---
 

@@ -93,3 +93,29 @@ def test_anomaly_contamination_rate():
     actual_rate = (preds == -1).sum() / len(preds)
     # Should be close to contamination within ±2%
     assert abs(actual_rate - contamination) < 0.02
+
+
+def test_label_anomalies_marks_nab_failure_windows():
+    """Rows inside a NAB failure window are labelled 1, rows outside 0."""
+    from src.models.evaluate import ANOMALY_WINDOWS, label_anomalies
+
+    df = pd.DataFrame(
+        {
+            "timestamp": pd.to_datetime(
+                [
+                    "2013-12-09 00:00:00",  # before window 1
+                    "2013-12-10 06:25:00",  # window 1 start (inclusive)
+                    "2013-12-11 12:00:00",  # inside window 1
+                    "2013-12-12 05:35:00",  # window 1 end (inclusive)
+                    "2013-12-13 00:00:00",  # between windows
+                    "2014-02-08 00:00:00",  # inside window 4
+                    "2014-02-20 00:00:00",  # after all windows
+                ]
+            )
+        }
+    )
+
+    labels = label_anomalies(df)
+
+    assert len(ANOMALY_WINDOWS) == 4
+    assert labels.tolist() == [0, 1, 1, 1, 0, 1, 0]

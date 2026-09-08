@@ -23,6 +23,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 
 # ── Page config ──────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -627,6 +628,7 @@ elif page == "CI/CD & API Health":
 
     # Pipeline steps
     st.subheader("Pipeline Steps")
+    _demo_note("Static step list and durations; not read from GitHub Actions.")
     steps = [
         ("Lint (ruff)", "ok", "~5s"),
         ("Unit Tests (pytest)", "ok", "~18s"),
@@ -891,6 +893,6 @@ elif page == "Data Pipeline":
             with open(DRIFT_REPORT_PATH, "r", encoding="utf-8") as f:
                 html = f.read()
             with st.expander("View Full Evidently Report"):
-                st.components.v1.html(html, height=600, scrolling=True)
+                components.html(html, height=600, scrolling=True)
     else:
         st.info("No drift report yet. Run `python -m src.monitoring.drift` to generate.")

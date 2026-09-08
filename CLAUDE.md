@@ -13,12 +13,13 @@ newproject/
 ├── src/
 │   ├── data/ingest.py          # Pulls NAB CSV, engineers rolling features
 │   ├── models/train.py         # Trains Isolation Forest, logs to MLflow
+│   ├── models/evaluate.py      # Scores model vs NAB labels (README metrics)
 │   ├── api/main.py             # FastAPI: /health /predict /predict/batch /model/info
 │   ├── monitoring/drift.py     # Evidently AI drift report generation
 │   └── ui/app.py               # 4-screen Streamlit dashboard (dark theme)
 ├── tests/
 │   ├── test_api.py             # 6 API tests
-│   └── test_model.py           # 5 model/preprocessing tests
+│   └── test_model.py           # 6 model/preprocessing/labelling tests
 ├── data/
 │   ├── raw/                    # machine_temperature.csv + meta.json
 │   └── processed/              # machine_temperature_processed.csv
@@ -59,7 +60,10 @@ PYTHONPATH=. TEMP=d:/tmp venv/Scripts/python -m src.data.ingest
 # 2. Train model
 PYTHONPATH=. TEMP=d:/tmp venv/Scripts/python -m src.models.train
 
-# 3. Run tests (11/11 passing)
+# 2b. Evaluate against NAB labels (reproduces the README metrics table)
+PYTHONPATH=. TEMP=d:/tmp venv/Scripts/python -m src.models.evaluate
+
+# 3. Run tests (12/12 passing)
 PYTHONPATH=. TEMP=d:/tmp venv/Scripts/python -m pytest tests/ -v
 
 # 4. Generate drift report
@@ -114,7 +118,7 @@ curl -X POST http://localhost:8000/predict \
 
 | Run | contamination | Predicted Anomalies | Precision | Recall | F1 | ROC-AUC |
 |-----|--------------|---------------------|-----------|--------|----|---------|
-| Run 1 | 0.05 | 1,135 (5.00%) | 59.7% | 29.9% | 39.9% | 0.8233 |
+| Run 1 | 0.05 | 1,135 (5.00%) | 59.7% | 29.9% | 39.8% | 0.8233 |
 | Run 2 | 0.10 | 2,270 (10.00%) | 48.2% | 48.3% | **48.3%** | 0.8233 |
 
 **Active model: Run 2 (contamination=0.10)** — also the default in `src/models/train.py`.

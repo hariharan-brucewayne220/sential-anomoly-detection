@@ -78,6 +78,10 @@ Evaluated against NAB ground-truth labels (4 known real machine failure windows)
 | Recall | 48.3% |
 | F1 Score | 48.3% |
 
+Reproduce with `PYTHONPATH=. python -m src.models.evaluate` after training — it scores
+`models/isolation_forest.joblib` against the 4 NAB failure windows and writes
+`reports/evaluation.json`.
+
 ### Experiment Tracking (MLflow)
 
 ![MLflow Experiment Runs](docs/images/mlflow.png)
@@ -86,7 +90,7 @@ Two runs were compared to find the optimal contamination threshold:
 
 | Run | contamination | Precision | Recall | F1 |
 |-----|--------------|-----------|--------|----|
-| Run 1 | 0.05 | 59.7% | 29.9% | 39.9% |
+| Run 1 | 0.05 | 59.7% | 29.9% | 39.8% |
 | **Run 2** | **0.10** | **48.2%** | **48.3%** | **48.3%** |
 
 **Run 2 selected** — contamination=0.10 matches the true 9.99% anomaly rate in the dataset, yielding balanced precision/recall and catching 60% more real failures than Run 1. `src/models/train.py` defaults to `contamination=0.10`, so `python -m src.models.train` reproduces the shipped configuration.
@@ -98,7 +102,7 @@ Two runs were compared to find the optimal contamination threshold:
 Every `git push` automatically runs:
 
 ```
-Lint (ruff) → Test (pytest 11/11) → Docker Build → Smoke Test → Push to Docker Hub
+Lint (ruff) → Test (pytest 12/12) → Docker Build → Smoke Test → Push to Docker Hub
 ```
 
 ---
@@ -111,6 +115,8 @@ NAB Sensor Data
 src/data/ingest.py       # fetch CSV, engineer rolling features
       ↓
 src/models/train.py      # train Isolation Forest, log to MLflow
+      ↓
+src/models/evaluate.py   # score vs NAB labels → ROC-AUC, precision, recall
       ↓
 models/*.joblib           # versioned artifacts
       ↓
@@ -151,6 +157,7 @@ pip install -r requirements.txt
 # Run pipeline
 PYTHONPATH=. python -m src.data.ingest
 PYTHONPATH=. python -m src.models.train
+PYTHONPATH=. python -m src.models.evaluate
 PYTHONPATH=. python -m pytest tests/ -v
 
 # Start services
